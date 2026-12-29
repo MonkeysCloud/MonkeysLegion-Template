@@ -1174,7 +1174,14 @@ class Compiler implements CompilerInterface
      */
     private function compilePhpBlocks(string $php): string
     {
-        // Replace @php with opening PHP tag (support inline)
+        // Match balanced inline expressions without treating parentheses inside quotes as delimiters.
+        $php = (string)preg_replace_callback(
+            <<<'REGEX'
+                ~@php\b\h*(?<args>\((?:[^()'"\\]++|"(?:[^"\\]++|\\.)*"|'(?:[^'\\]++|\\.)*'|(?&args))*\))~s
+                REGEX,
+            static fn (array $match): string => '<?php ' . substr($match['args'], 1, -1) . '; ?>',
+            $php,
+        );
         $php = (string)preg_replace('/@php\b/', '<?php', $php);
 
         // Replace @endphp with closing PHP tag (support inline)

@@ -98,7 +98,7 @@ EOT;
 EOT;
         $parsed = $this->parser->parse($source);
 
-        $this->assertStringContainsString("\$__component_slots['header'] = function() {", $parsed);
+        $this->assertStringContainsString("\$__component_slots['header'] = function (array", $parsed);
         $this->assertStringContainsString("Header Content", $parsed);
     }
 
