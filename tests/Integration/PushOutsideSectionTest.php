@@ -13,9 +13,9 @@ use PHPUnit\Framework\TestCase;
  * in a child template are correctly preserved when using @extends.
  *
  * This is the Blade-standard pattern:
- *   @extends('layout')
- *   @section('content') ... @endsection
- *   @push('scripts') ... @endpush       ← outside @section
+ *   `@extends('layout')`
+ *   `@section('content') ... @endsection`
+ *   `@push('scripts') ... @endpush` outside the section.
  */
 class PushOutsideSectionTest extends TestCase
 {
