@@ -35,6 +35,8 @@ final class Renderer
     /** @var list<\MonkeysLegion\Template\Support\Loop> */
     private array $loopStack = [];
 
+    private int $renderDepth = 0;
+
     /** @var ServerRequestInterface|null PSR-7 request for HTMX/fragment support */
     private ?ServerRequestInterface $request = null;
 
@@ -124,6 +126,12 @@ final class Renderer
      * @param array<string, mixed> $__data
      */
     public function render(string $__name, array $__data = []): string
+    {
+        return $this->withinRender(fn(): string => $this->renderFile($__name, $__data));
+    }
+
+    /** @param array<string, mixed> $__data */
+    private function renderFile(string $__name, array $__data): string
     {
         try {
             // Dispatch rendering event (pre-render)
@@ -392,6 +400,12 @@ final class Renderer
      */
     public function renderString(string $source, array $data = []): string
     {
+        return $this->withinRender(fn(): string => $this->renderInline($source, $data));
+    }
+
+    /** @param array<string, mixed> $data */
+    private function renderInline(string $source, array $data): string
+    {
         $scope = new VariableScope($data);
         VariableScope::setCurrent($scope);
 
@@ -430,6 +444,23 @@ final class Renderer
         } finally {
             unset($GLOBALS['__ml_attrs'], $GLOBALS['__data']);
             @unlink($tmpPath);
+        }
+    }
+
+    /** @param callable(): string $render */
+    private function withinRender(callable $render): string
+    {
+        $this->renderDepth++;
+        try {
+            return $render();
+        } finally {
+            if (--$this->renderDepth === 0) {
+                $this->pushStacks = [];
+                $this->prependStacks = [];
+                $this->stackPlaceholders = [];
+                $this->onceHashes = [];
+                $this->loopStack = [];
+            }
         }
     }
 
