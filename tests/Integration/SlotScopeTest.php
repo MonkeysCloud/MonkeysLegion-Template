@@ -26,9 +26,6 @@ class SlotScopeTest extends TestCase
         $loader = new Loader($this->tempDir, $cachePath);
         $this->renderer = new Renderer(new Parser(), new Compiler(new Parser()), $loader, false, $cachePath);
 
-        // TODO: Slot scope propagation uses a different pattern in v2.
-        // These tests need to be adapted once slot scoping is refactored.
-        $this->markTestSkipped('SlotScopeTest requires v2 slot scope refactoring');
     }
 
     protected function tearDown(): void
@@ -72,8 +69,12 @@ EOT;
 
         // 3. Render and expect success
         $this->assertNotNull($this->renderer);
-        $output = $this->renderer->render('page', ['title' => 'Passed Title']);
-        $this->assertStringContainsString('Header: Passed Title', $output);
+        foreach (['First & Title', 'Second Title'] as $title) {
+            $output = $this->renderer->render('page', ['title' => $title]);
+            self::assertStringContainsString('<h1>Header: ' . htmlspecialchars($title) . '</h1>', $output);
+            self::assertStringContainsString('<p>Body content</p>', $output);
+        }
+        self::assertStringNotContainsString('First &amp; Title', $output);
     }
 
     public function testSlotCanAccessVariablesDefinedInTemplate(): void
@@ -89,7 +90,7 @@ EOT;
 
         // 2. Create a page that defines a local variable and uses the component
         $pageSource = <<<'EOT'
-@php($localTitle = 'Local Scope Title')
+@php($localTitle = trim($title) . ' (local)')
 <x-card>
     @slot('header')
         <h1>Header: {{ $localTitle }}</h1>
@@ -100,8 +101,25 @@ EOT;
 
         // 3. Render and expect success
         $this->assertNotNull($this->renderer);
-        $output = $this->renderer->render('page_local');
-        
-        $this->assertStringContainsString('Header: Local Scope Title', $output);
+        foreach (['First', 'Second'] as $title) {
+            $output = $this->renderer->render('page_local', ['title' => $title]);
+            self::assertStringContainsString("<h1>Header: $title (local)</h1>", $output);
+        }
+        self::assertStringNotContainsString('First (local)', $output);
+    }
+
+    public function testSlotTagCanReceiveExplicitDataWithoutReplacingCallerValues(): void
+    {
+        file_put_contents($this->tempDir . '/components/card.ml.php', <<<'ML'
+            {!! $slots->get('header', '', ['title' => 'Override']) !!}
+            {{ $slots->header }}
+            ML);
+        file_put_contents($this->tempDir . '/page.ml.php', <<<'ML'
+            <x-card><x-slot:header><b>{{ $title }}</b></x-slot:header></x-card>
+            ML);
+
+        self::assertNotNull($this->renderer);
+        $output = $this->renderer->render('page', ['title' => 'Caller']);
+        self::assertSame('<b>Override</b><b>Caller</b>', preg_replace('/\s+/', '', $output));
     }
 }

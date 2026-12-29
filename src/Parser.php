@@ -399,14 +399,7 @@ class Parser implements ParserInterface
                 // Recursively parse the slot content
                 $body = $this->parse($m[2]);
 
-                return "\n<?php \$__component_slots = \$__component_slots ?? []; ?>\n" .
-                    "<?php \$__component_slots['{$slot}'] = function() use (&\$__ml_scope) { 
-                    \$__slot_data = \$__ml_scope->getCurrentScope();
-                    extract(\$__slot_data);
-                    ob_start();
-                    ?>\n{$body}\n<?php 
-                    return ob_get_clean();
-                }; ?>\n";
+                return $this->buildNamedSlotCode($slot, $body);
             },
             $source
         );
@@ -428,17 +421,39 @@ class Parser implements ParserInterface
                 // Recursively parse the slot content
                 $body = $this->parse($m[3]);
 
-                return "\n<?php \$__component_slots = \$__component_slots ?? []; \$__component_slots['{$slot}'] = function() { 
-                    if (isset(\$GLOBALS['__data']) && is_array(\$GLOBALS['__data'])) {
-                        extract(\$GLOBALS['__data'], EXTR_SKIP);
-                    }
-                    ob_start();
-                    ?>\n{$body}\n<?php 
-                    return ob_get_clean();
-                }; ?>\n";
+                return $this->buildNamedSlotCode($slot, $body);
             },
             $source
         );
+    }
+
+    private function buildNamedSlotCode(string $name, string $body): string
+    {
+        $key = var_export($name, true);
+
+        // Capture the caller's locals before entering the component scope. Explicit
+        // scoped-slot data takes precedence without modifying the captured values.
+        return <<<PHP
+
+            <?php
+            \$__slot_scope = array_filter(get_defined_vars(),
+                static fn (string \$key): bool => !str_starts_with(\$key, '__'), ARRAY_FILTER_USE_KEY);
+            \$__component_slots[{$key}] = function (array \$__slot_data = []) use (\$__slot_scope): string {
+                extract(array_replace(\$__slot_scope, \$__slot_data), EXTR_SKIP);
+                \$__slot_buffer_level = ob_get_level();
+                ob_start();
+                try {
+                    ?>{$body}<?php
+                    return (string) ob_get_clean();
+                } finally {
+                    while (ob_get_level() > \$__slot_buffer_level) {
+                        ob_end_clean();
+                    }
+                }
+            };
+            unset(\$__slot_scope);
+            ?>
+            PHP;
     }
 
     /**
