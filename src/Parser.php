@@ -193,7 +193,9 @@ class Parser implements ParserInterface
     private function parseIncludes(string $source): string
     {
         return (string)preg_replace_callback(
-            '/@include\(\s*["\']([^"\']+)["\']\s*(?:,\s*(\[[^\]]+\]))?\s*\)/',
+            // The array may hold nested brackets (`$post['title']`) and brackets inside strings.
+            '/@include\(\s*["\']([^"\']+)["\']\s*(?:,\s*(\[(?:[^\[\]"\']|"(?:\\\\.|[^"\\\\])*"'
+                . '|\'(?:\\\\.|[^\'\\\\])*\'|(?2))*+\]))?\s*\)/s',
             function (array $m) {
                 $viewName = $m[1];
                 $data = $m[2] ?? '[]';

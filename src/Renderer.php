@@ -451,9 +451,12 @@ final class Renderer
     private function withinRender(callable $render): string
     {
         $this->renderDepth++;
+        // An included view must not change the variables of the view that includes it.
+        $scope = VariableScope::getCurrent();
         try {
             return $render();
         } finally {
+            VariableScope::setCurrent($scope);
             if (--$this->renderDepth === 0) {
                 $this->pushStacks = [];
                 $this->prependStacks = [];
